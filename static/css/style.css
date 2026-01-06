@@ -1,0 +1,31 @@
+body.dark {
+    background-color: #121212;
+    color: #eee;
+}
+
+.card.dark {
+    background: #1e1e1e;
+    color: #eee;
+}
+
+.navbar.dark {
+    background: #222 !important;
+}
+
+.navbar.dark .navbar-brand {
+    color: #fff !important;
+}
+
+.navbar.dark #toggleDark {
+    color: #fff;
+    border-color: #fff;
+}
+
+.chart-container.dark {
+    background: #2a2a2a;
+}
+
+.favorites-section,
+.history-section {
+  margin-bottom: 20px;
+}

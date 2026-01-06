@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <title>Weather App</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- ✅ Weather Icons CDN -->
+  <link rel="stylesheet"
+    href="https://cdnjs.cloudflare.com/ajax/libs/weather-icons/2.0.10/css/weather-icons.min.css">
+</head>
+
+<body class="bg-gradient-to-r from-blue-500 to-indigo-600 min-h-screen text-white font-sans">
+
+  <div class="container mx-auto p-6 grid grid-cols-1 md:grid-cols-4 gap-6">
+
+    <!-- Main Content -->
+    <div class="md:col-span-3 space-y-6">
+
+      <!-- Search Bar -->
+      <div class="flex justify-center">
+        <input id="cityInput" type="text" placeholder="Enter city..."
+          class="w-2/3 p-3 rounded-l-xl text-gray-800 focus:outline-none">
+        <button onclick="searchCity()"
+          class="bg-yellow-400 hover:bg-yellow-500 text-gray-900 font-bold px-6 rounded-r-xl">
+          Search
+        </button>
+      </div>
+
+      <!-- Current Weather -->
+      <div class="bg-white/20 backdrop-blur-lg p-6 rounded-2xl shadow-lg text-center">
+        <h2 class="text-2xl font-bold mb-2" id="cityName">--</h2>
+        <!-- ✅ Default Sun Icon -->
+        <i id="weatherIcon" class="wi wi-day-sunny text-6xl block mx-auto mb-2"></i>
+        <p class="text-5xl font-extrabold" id="temperature">--°C</p>
+        <p class="text-lg capitalize" id="description">--</p>
+        <div class="flex justify-center gap-8 mt-4">
+          <div>💧 <span id="humidity">--</span>%</div>
+          <div>💨 <span id="wind">--</span> m/s</div>
+        </div>
+        <button onclick="addFavorite()"
+          class="mt-4 bg-yellow-400 hover:bg-yellow-500 text-gray-900 font-bold px-4 py-2 rounded-xl">
+          ⭐ Add to Favorites
+        </button>
+      </div>
+
+      <!-- Forecast -->
+      <div>
+        <h2 class="text-2xl font-bold mb-4">5-Day Forecast</h2>
+        <div id="forecast" class="grid grid-cols-2 md:grid-cols-5 gap-4"></div>
+      </div>
+    </div>
+
+    <!-- Sidebar -->
+    <div class="space-y-6">
+      <!-- Favorites -->
+      <div class="bg-white/20 backdrop-blur-lg p-6 rounded-2xl shadow-lg">
+        <h2 class="text-xl font-bold mb-4">⭐ Favorites</h2>
+        <ul id="favoritesList" class="space-y-2"></ul>
+      </div>
+
+      <!-- History -->
+      <div class="bg-white/20 backdrop-blur-lg p-6 rounded-2xl shadow-lg">
+        <h2 class="text-xl font-bold mb-4">🕒 Recent Searches</h2>
+        <ul id="historyList" class="space-y-2"></ul>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    // ✅ Map OpenWeather icons to Weather Icons classes
+    const iconMap = {
+      "01d": "wi wi-day-sunny",
+      "01n": "wi wi-night-clear",
+      "02d": "wi wi-day-cloudy",
+      "02n": "wi wi-night-alt-cloudy",
+      "03d": "wi wi-cloud",
+      "03n": "wi wi-cloud",
+      "04d": "wi wi-cloudy",
+      "04n": "wi wi-cloudy",
+      "09d": "wi wi-showers",
+      "09n": "wi wi-showers",
+      "10d": "wi wi-day-rain",
+      "10n": "wi wi-night-alt-rain",
+      "11d": "wi wi-thunderstorm",
+      "11n": "wi wi-thunderstorm",
+      "13d": "wi wi-snow",
+      "13n": "wi wi-snow",
+      "50d": "wi wi-fog",
+      "50n": "wi wi-fog"
+    };
+
+    async function searchCity(cityParam = null) {
+      const city = cityParam || document.getElementById("cityInput").value;
+      if (!city) return;
+
+      const res = await fetch("/api/weather", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ city })
+      });
+      const data = await res.json();
+
+      if (data.error) {
+        alert(data.error);
+        return;
+      }
+
+      // Fill current weather
+      document.getElementById("cityName").textContent = `${data.city}, ${data.country}`;
+      document.getElementById("temperature").textContent = data.current.temp + "°C";
+      document.getElementById("description").textContent = data.current.weather;
+      document.getElementById("humidity").textContent = data.current.humidity;
+      document.getElementById("wind").textContent = data.current.wind_speed;
+
+      // ✅ Update Icon
+      const iconClass = iconMap[data.current.icon] || "wi wi-day-sunny";
+      document.getElementById("weatherIcon").className = `text-6xl block mx-auto mb-2 ${iconClass}`;
+
+      // Forecast
+      const forecastDiv = document.getElementById("forecast");
+      forecastDiv.innerHTML = "";
+      data.forecast.forEach(f => {
+        const fIconClass = iconMap[f.icon] || "wi wi-day-sunny";
+        forecastDiv.innerHTML += `
+      <div class="bg-white/20 p-4 rounded-xl text-center">
+        <p class="font-bold">${f.day}</p>
+        <i class="${fIconClass} text-4xl block mb-2"></i>
+        <p>${f.temp}°C</p>
+        <p>💧 ${f.humidity}%</p>
+        <p>💨 ${f.wind} m/s</p>
+      </div>`;
+      });
+
+      loadHistory();
+    }
+
+    // Add to favorites
+    async function addFavorite() {
+      const cityName = document.getElementById("cityName").textContent.split(",")[0];
+      if (!cityName || cityName === "--") return;
+
+      const res = await fetch("/api/favorite", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ city: cityName })
+      });
+      const data = await res.json();
+      alert(data.message || data.error);
+      loadFavorites();
+    }
+
+    // Load favorites
+    async function loadFavorites() {
+      const res = await fetch("/api/favorites");
+      const data = await res.json();
+      const list = document.getElementById("favoritesList");
+      list.innerHTML = "";
+      data.forEach(city => {
+        list.innerHTML += `
+      <li class="cursor-pointer hover:underline" onclick="searchCity('${city}')">${city}</li>`;
+      });
+    }
+
+    // Load history
+    async function loadHistory() {
+      const res = await fetch("/api/history");
+      const data = await res.json();
+      const list = document.getElementById("historyList");
+      list.innerHTML = "";
+      data.forEach(city => {
+        list.innerHTML += `
+      <li class="cursor-pointer hover:underline" onclick="searchCity('${city}')">${city}</li>`;
+      });
+    }
+
+    // Initial load
+    loadFavorites();
+    loadHistory();
+  </script>
+</body>
+
+</html>
